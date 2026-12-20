@@ -44,6 +44,7 @@ button:disabled{opacity:.5;cursor:default}
 .hint{font-size:11.5px;color:var(--sub);margin:4px 0 0}
 .today{background:var(--cream);border-left:4px solid var(--gold);border-radius:8px;padding:12px 14px;font-size:13px}
 .today .au{color:var(--sub);font-size:12px;margin-top:4px}
+.tx.pre, .today.pre{white-space:pre-line}
 .mode{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:#fff;border:1px solid var(--line);
   color:var(--sub);margin-left:6px;vertical-align:1px}
 .item{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
@@ -98,6 +99,7 @@ code{background:var(--cream);padding:0 4px;border-radius:4px;font-size:12px}
     <div class="tabs">
       <button class="tab on" data-tab="aph">Today's Aphorism</button>
       <button class="tab" data-tab="pl">블로그 플레이어</button>
+      <button class="tab" data-tab="card">엔딩 카드</button>
       <button id="logoutBtn" style="margin-left:auto">나가기</button>
     </div>
 
@@ -129,6 +131,43 @@ code{background:var(--cream);padding:0 4px;border-radius:4px;font-size:12px}
         </p>
         <div id="list"></div>
         <div class="msg" id="listMsg"></div>
+      </div>
+    </section>
+
+    <!-- ── 엔딩 카드 (v1.2) ── -->
+    <section id="sec-card" class="hide">
+      <div class="card">
+        <h2>답글에 번호 없이 [card]를 쓰면 보이는 문구 <span class="mode" id="cModeTag"></span></h2>
+        <div class="today" id="cToday">—</div>
+        <p class="hint" style="margin-top:8px">
+          답글 맨 끝에 <code>[card]</code> 프로필 그림 · <code>[card a3]</code> a세트 3번 그림 ·
+          <code>[card a3 2]</code> 그림 + <b>2번 문구</b> · <code>[card 2]</code> 프로필 그림 + 2번 문구.
+          번호는 아래 목록 왼쪽의 숫자입니다.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>새 문구 추가</h2>
+        <label for="cNewText">문구 (Enter로 줄을 나눌 수 있어요)</label>
+        <textarea id="cNewText" placeholder="엔딩 카드에 넣을 문구를 입력하세요"></textarea>
+        <div class="row" style="margin-top:8px">
+          <div class="grow">
+            <label for="cNewAuthor">서명 · 출처 (선택)</label>
+            <input type="text" id="cNewAuthor" placeholder="예: MJ · 비워 두면 서명 없이">
+          </div>
+          <button class="main" id="cAddBtn">추가</button>
+        </div>
+        <div class="msg" id="cAddMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>문구 목록 <span class="mode" id="cCountTag"></span></h2>
+        <p class="lead" style="margin:-4px 0 12px">
+          ‘고정’한 문구가 있으면 번호 없는 카드에 늘 그 문구가 나옵니다. 고정이 없으면 ‘보이기’ 문구들이 날짜에 따라 돌아가며 나옵니다.
+          번호를 적은 카드는 숨긴 문구라도 그 번호의 문구가 나옵니다. ▲▼로 순서를 바꾸면 번호도 바뀝니다.
+        </p>
+        <div id="cList"></div>
+        <div class="msg" id="cListMsg"></div>
       </div>
     </section>
 
@@ -181,7 +220,7 @@ code{background:var(--cream);padding:0 4px;border-radius:4px;font-size:12px}
     </section>
   </div>
 
-  <div class="foot">MJ Blog Data · Admin v1.1</div>
+  <div class="foot">MJ Blog Data · Admin v1.2</div>
 </div>
 
 <script>
@@ -190,7 +229,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
 
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var PW = '', items = [], tracks = [], BASE = 'https://mjcafe-code.github.io/mj-blog/bgm/', DCOVER = '';
+  var PW = '', items = [], cards = [], tracks = [], BASE = 'https://mjcafe-code.github.io/mj-blog/bgm/', DCOVER = '';
 
   function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -200,7 +239,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
     'wrong-password': '비밀번호가 맞지 않아요.',
     'no-password-set': 'Apps Script에 ADMIN_PW 스크립트 속성이 아직 없어요.',
     'bad-json': '요청 형식 오류',
-    'unknown-action': '알 수 없는 요청 — Apps Script를 새 버전으로 배포했는지 확인해 주세요.'
+    'unknown-action': '알 수 없는 요청 — Apps Script를 새 버전(v1.2)으로 배포했는지 확인해 주세요.'
   };
   function say(el, text, ok) { el.textContent = text || ''; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
 
@@ -216,7 +255,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
         if (d.base) { BASE = d.base; $('baseHint').textContent = BASE.replace(/^https:\/\/[^/]+\//, ''); }
         if (d.defaultCover != null) { DCOVER = d.defaultCover; $('dcInput').value = DCOVER; $('dcImg').src = full(DCOVER); }
         if (d.items) {
-          if (/^aph-/.test(body.action)) { items = d.items; renderAph(); }
+          if (/^aph-/.test(body.action)) { items = d.items; renderList(K.aph); }
+          else if (/^card-/.test(body.action)) { cards = d.items; renderList(K.card); }
           else { tracks = d.items; renderPl(); }
         }
         return d;
@@ -239,46 +279,64 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
       document.querySelectorAll('.tab[data-tab]').forEach(function (x) { x.classList.toggle('on', x === b); });
       $('sec-aph').classList.toggle('hide', b.dataset.tab !== 'aph');
       $('sec-pl').classList.toggle('hide', b.dataset.tab !== 'pl');
+      $('sec-card').classList.toggle('hide', b.dataset.tab !== 'card');
       store('mjadm-tab', b.dataset.tab);
       if (b.dataset.tab === 'pl' && !tracks.length) {
         say($('plMsg'), '불러오는 중…', true);
         post({ action: 'pl-list' }).then(function () { say($('plMsg'), ''); })
           .catch(function (e) { say($('plMsg'), e.message); });
       }
+      if (b.dataset.tab === 'card' && !cards.length) {
+        say($('cListMsg'), '불러오는 중…', true);
+        post({ action: 'card-list' }).then(function () { say($('cListMsg'), ''); })
+          .catch(function (e) { say($('cListMsg'), e.message); });
+      }
     };
   });
 
-  /* ════ 아포리즘 ════ */
-  function renderToday() {
-    var shown = items.filter(function (x) { return x.show; });
-    var pinned = items.filter(function (x) { return x.pin && x.show; })[0];
+  /* ════ 아포리즘 · 엔딩 카드 (같은 모양의 목록) ════ */
+  var K = {
+    aph:  { pre: 'aph',  get: function () { return items; }, today: 'today', mode: 'modeTag', count: 'countTag',
+            list: 'list', msg: 'listMsg', nums: false, ml: false,
+            empty: '보이는 문구가 없어요. (블로그에는 “오늘도 좋은 하루 되세요.”가 나옵니다)' },
+    card: { pre: 'card', get: function () { return cards; }, today: 'cToday', mode: 'cModeTag', count: 'cCountTag',
+            list: 'cList', msg: 'cListMsg', nums: true, ml: true,
+            empty: '보이는 문구가 없어요. (블로그 카드에는 예비 문구가 나옵니다)' }
+  };
+  function renderToday(k) {
+    var arr = k.get();
+    var shown = arr.filter(function (x) { return x.show; });
+    var pinned = arr.filter(function (x) { return x.pin && x.show; })[0];
     var it, mode;
     if (pinned) { it = pinned; mode = '고정'; }
     else if (shown.length) {
       var d = new Date();
       it = shown[(d.getMonth() * 31 + d.getDate()) % shown.length]; mode = '자동 순환';
     }
-    $('modeTag').textContent = mode || '';
-    $('today').innerHTML = it
-      ? esc(it.text) + '<div class="au">— ' + esc(it.author) + '</div>'
-      : '보이는 문구가 없어요. (블로그에는 “오늘도 좋은 하루 되세요.”가 나옵니다)';
+    $(k.mode).textContent = mode ? mode + (k.nums && it ? ' · ' + (arr.indexOf(it) + 1) + '번' : '') : '';
+    $(k.today).classList.toggle('pre', k.ml);
+    $(k.today).innerHTML = it
+      ? esc(it.text) + (it.author ? '<div class="au">— ' + esc(it.author) + '</div>' : '')
+      : k.empty;
   }
 
-  function renderAph() {
-    renderToday();
-    $('countTag').textContent = items.length + '개';
-    var box = $('list'); box.innerHTML = '';
-    items.forEach(function (it, i) {
+  function renderList(k) {
+    var arr = k.get();
+    renderToday(k);
+    $(k.count).textContent = arr.length + '개';
+    var box = $(k.list); box.innerHTML = '';
+    arr.forEach(function (it, i) {
       var el = document.createElement('div');
       el.className = 'item' + (it.show ? '' : ' hidden') + (it.pin ? ' pinned' : '');
       el.innerHTML =
         '<div class="view">' +
-          '<div class="tx">' + (it.pin ? '<span class="badge pin">고정</span>' : '') +
+          '<div class="tx' + (k.ml ? ' pre' : '') + '">' + (k.nums ? '<span class="num">' + (i + 1) + '</span>' : '') +
+            (it.pin ? '<span class="badge pin">고정</span>' : '') +
             (it.show ? '' : '<span class="badge off">숨김</span>') + esc(it.text) + '</div>' +
-          '<div class="au">— ' + esc(it.author) + '</div>' +
+          (it.author ? '<div class="au">— ' + esc(it.author) + '</div>' : '') +
           '<div class="tools">' +
             '<button data-a="up"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
-            '<button data-a="down"' + (i === items.length - 1 ? ' disabled' : '') + '>▼</button>' +
+            '<button data-a="down"' + (i === arr.length - 1 ? ' disabled' : '') + '>▼</button>' +
             '<button data-a="edit">고치기</button>' +
             '<button data-a="show">' + (it.show ? '숨기기' : '보이기') + '</button>' +
             '<button data-a="pin">' + (it.pin ? '고정 해제' : '고정') + '</button>' +
@@ -292,7 +350,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
         '</div>';
       el.addEventListener('click', function (e) {
         var a = e.target.getAttribute && e.target.getAttribute('data-a');
-        if (a) actAph(a, it, el, e.target);
+        if (a) actList(k, a, it, el, e.target);
       });
       box.appendChild(el);
     });
@@ -306,34 +364,38 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
     };
   }
 
-  function actAph(a, it, el, btn) {
-    var run = runner($('listMsg'), btn);
+  function actList(k, a, it, el, btn) {
+    var run = runner($(k.msg), btn), P = k.pre + '-';
     if (a === 'edit')   { el.querySelector('.view').classList.add('hide'); el.querySelector('.edit').classList.remove('hide'); return; }
-    if (a === 'cancel') { renderAph(); return; }
+    if (a === 'cancel') { renderList(k); return; }
     if (a === 'save') {
-      run({ action: 'aph-update', id: it.id, show: it.show,
+      run({ action: P + 'update', id: it.id, show: it.show,
             text: el.querySelector('.edit textarea').value,
             author: el.querySelector('.edit input').value }, '고쳤어요.');
       return;
     }
-    if (a === 'show') { run({ action: 'aph-update', id: it.id, text: it.text, author: it.author, show: !it.show }, it.show ? '숨겼어요.' : '다시 보이게 했어요.'); return; }
-    if (a === 'pin')  { run({ action: 'aph-pin', id: it.pin ? '' : it.id }, it.pin ? '고정을 풀었어요. 자동 순환으로 돌아갑니다.' : '이 문구로 고정했어요.'); return; }
-    if (a === 'up' || a === 'down') { run({ action: 'aph-move', id: it.id, dir: a === 'up' ? -1 : 1 }, '순서를 바꿨어요.'); return; }
+    if (a === 'show') { run({ action: P + 'update', id: it.id, text: it.text, author: it.author, show: !it.show }, it.show ? '숨겼어요.' : '다시 보이게 했어요.'); return; }
+    if (a === 'pin')  { run({ action: P + 'pin', id: it.pin ? '' : it.id }, it.pin ? '고정을 풀었어요. 자동 순환으로 돌아갑니다.' : '이 문구로 고정했어요.'); return; }
+    if (a === 'up' || a === 'down') { run({ action: P + 'move', id: it.id, dir: a === 'up' ? -1 : 1 }, '순서를 바꿨어요.'); return; }
     if (a === 'del') {
       if (!confirm('이 문구를 삭제할까요?\n\n' + it.text.slice(0, 80))) return;
-      run({ action: 'aph-delete', id: it.id }, '삭제했어요.');
+      run({ action: P + 'delete', id: it.id }, '삭제했어요.');
     }
   }
 
-  $('addBtn').onclick = function () {
-    var t = $('newText').value.trim(), m = $('addMsg');
-    if (!t) { say(m, '문구를 입력해 주세요.'); return; }
-    $('addBtn').disabled = true; say(m, '저장 중…', true);
-    post({ action: 'aph-add', text: t, author: $('newAuthor').value })
-      .then(function () { $('newText').value = ''; $('newAuthor').value = ''; say(m, '추가했어요. 블로그에는 바로 반영됩니다.', true); })
-      .catch(function (e) { say(m, e.message); })
-      .then(function () { $('addBtn').disabled = false; });
-  };
+  function addBtn(btnId, textId, authorId, msgId, action) {
+    $(btnId).onclick = function () {
+      var t = $(textId).value.trim(), m = $(msgId);
+      if (!t) { say(m, '문구를 입력해 주세요.'); return; }
+      $(btnId).disabled = true; say(m, '저장 중…', true);
+      post({ action: action, text: t, author: $(authorId).value })
+        .then(function () { $(textId).value = ''; $(authorId).value = ''; say(m, '추가했어요. 블로그에는 바로 반영됩니다.', true); })
+        .catch(function (e) { say(m, e.message); })
+        .then(function () { $(btnId).disabled = false; });
+    };
+  }
+  addBtn('addBtn', 'newText', 'newAuthor', 'addMsg', 'aph-add');
+  addBtn('cAddBtn', 'cNewText', 'cNewAuthor', 'cAddMsg', 'card-add');
 
   /* ════ 블로그 플레이어 ════ */
   function preview(t) {
@@ -459,7 +521,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
       store('mjadm-pw', $('remember').checked ? PW : null);
       $('loginCard').classList.add('hide');
       $('app').classList.remove('hide');
-      if (load('mjadm-tab') === 'pl') document.querySelector('.tab[data-tab=pl]').click();
+      var lt = load('mjadm-tab');
+      if (lt === 'pl' || lt === 'card') document.querySelector('.tab[data-tab=' + lt + ']').click();
     }).catch(function (e) { say(m, e.message); })
       .then(function () { $('loginBtn').disabled = false; });
   }
@@ -467,7 +530,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxAjTyx3dDTSzo9AdE-31Vr8Y
   $('loginBtn').onclick = login;
   $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
   $('logoutBtn').onclick = function () {
-    PW = ''; items = []; tracks = []; store('mjadm-pw', null);
+    PW = ''; items = []; cards = []; tracks = []; store('mjadm-pw', null);
     $('pw').value = ''; $('remember').checked = false; $('pre').pause();
     $('app').classList.add('hide'); $('loginCard').classList.remove('hide');
     say($('loginMsg'), '');
