@@ -1,4 +1,4 @@
-/* MJ Harbor v0.2 — 시간 따라 바뀌는 MJ 항구 머리 그림
+/* MJ Harbor v0.4 — 시간 따라 바뀌는 MJ 항구 머리 그림
    MJ Tinkering Lab in collaboration with Claude · 2026-12-27
    MJHarbor.mount(요소, { base:'그림 폴더 주소/', focusY:0.5, button:true })
    시험: 주소 끝에 ?harbor=18:20 (그 시각으로) · ?harbor=cycle (하루를 60초에) */
@@ -53,9 +53,10 @@
     ' nc*=1.+sk*(1.-cl)*.35*(ns(q*.9+t*2.)-.5);',
     ' vec3 c=mix(dg,nc,smoothstep(0.,1.,n));',
     /* 불빛 + 물에 비친 불빛 */
-    ' vec3 l=texture2D(L,v).rgb*1.5;c+=l*on(m.g);',
-    ' if(w>.05&&lp>0.){vec3 r=vec3(0.);for(int k=1;k<8;k++){float fk=float(k);vec2 u=v-vec2((ns(vec2(q.y*.08+fk,t*.7))-.5)*.004*mo,fk*.0055);',
-    '  r+=texture2D(L,u).rgb*on(texture2D(M,u).g)*(1.-fk/8.);}c+=r*w*.34*lp*(.8+.4*ns(q*vec2(.05,.4)+t));}',
+    ' vec2 lv=v+vec2((ns(vec2(q.y*.35,t*.9))-.5)*.0045*w*mo,0.);',
+    ' vec3 l=texture2D(L,lv).rgb*1.5;',
+    ' float rp=mix(1.,.45+1.1*ns(q*vec2(.07,.75)+vec2(t*.35,t*1.4)),w);',
+    ' c+=l*on(texture2D(M,lv).g)*rp*(.4+.6*smoothstep(0.,1.,n));',
     ' gl_FragColor=vec4(c,1.);}'
   ].join('\n');
 
